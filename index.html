@@ -1,0 +1,373 @@
+    <!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>CashReward App</title>
+
+   
+
+    <script src='//libtl.com/sdk.js' data-zone='10849213' data-sdk='show_10849213'></script>
+
+   
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+
+        body { font-family: 'Inter', sans-serif; background-color: #121212; color: #ffffff; }
+
+        .dark-bg { background-color: #121212; }
+
+        .card-bg { background-color: #1e1e1e; }
+
+        .text-accent { color: #ff8c00; }
+
+        .btn-accent { background-color: #ff8c00; color: #121212; font-weight: bold; }
+
+        .input-field { background-color: #2c2c2c; border: 1px solid #444; }
+
+        .main-page { display: none; }
+
+        .main-page.active { display: flex; flex-direction: column; animation: fadeIn 0.5s ease-in-out; }
+
+        .sub-page { display: none; }
+
+        .sub-page.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    </style>
+
+</head>
+
+<body class="max-w-md mx-auto">
+
+
+    <div id="loader" class="hidden fixed inset-0 dark-bg bg-opacity-80 flex items-center justify-center z-50">
+
+        <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-accent"></div>
+
+    </div>
+
+
+    <div id="auth-section" class="min-h-screen p-6 justify-center main-page">
+
+        <h1 class="text-4xl font-bold text-center mb-2 text-accent">CashReward</h1>
+
+        <p class="text-center text-gray-400 mb-8">Login to start earning</p>
+
+        <div id="login-view">
+
+            <input id="login-email" type="email" placeholder="Email" class="w-full p-3 rounded-lg input-field mb-4">
+
+            <input id="login-password" type="password" placeholder="Password" class="w-full p-3 rounded-lg input-field mb-4">
+
+            <button id="login-btn" class="w-full p-3 rounded-lg btn-accent mb-4">Login</button>
+
+            <p class="text-center text-gray-400">New here? <span id="show-signup" class="text-accent cursor-pointer">Sign Up</span></p>
+
+        </div>
+
+        <div id="signup-view" class="hidden">
+
+            <input id="signup-name" type="text" placeholder="Full Name" class="w-full p-3 rounded-lg input-field mb-4">
+
+            <input id="signup-email" type="email" placeholder="Email" class="w-full p-3 rounded-lg input-field mb-4">
+
+            <input id="signup-password" type="password" placeholder="Password" class="w-full p-3 rounded-lg input-field mb-4">
+
+            <button id="signup-btn" class="w-full p-3 rounded-lg btn-accent mb-4">Register</button>
+
+            <p class="text-center text-gray-400">Back to <span id="show-login" class="text-accent cursor-pointer">Login</span></p>
+
+        </div>
+
+    </div>
+
+
+    <div id="app-container" class="min-h-screen main-page">
+
+        <header class="p-4 flex justify-between items-center sticky top-0 dark-bg z-10">
+
+            <h1 class="text-xl font-bold text-accent">CashReward</h1>
+
+            <div class="flex space-x-4">
+
+                <i data-lucide="bell" class="w-6 h-6"></i>
+
+                <i data-lucide="user" class="w-6 h-6 cursor-pointer" onclick="navigateTo('profile-page')"></i>
+
+            </div>
+
+        </header>
+
+
+        <main class="flex-grow p-4">
+
+            <div id="home-page" class="sub-page active">
+
+                <div class="card-bg p-6 rounded-2xl mb-6">
+
+                    <p class="text-gray-400 text-sm">Total Balance</p>
+
+                    <h2 class="text-4xl font-bold"><span id="coin-balance">0</span> <span class="text-sm text-gray-500">Coins</span></h2>
+
+                </div>
+
+               
+
+                <h3 class="font-bold mb-4">Earn Coins</h3>
+
+                <div class="space-y-4">
+
+                    <div class="card-bg p-4 rounded-xl flex justify-between items-center">
+
+                        <div>
+
+                            <p class="font-bold">Watch Ad</p>
+
+                            <p class="text-xs text-gray-400">Earn 20 Coins per ad</p>
+
+                        </div>
+
+                        <button onclick="claimReward()" class="btn-accent px-6 py-2 rounded-lg text-sm">Claim</button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div id="profile-page" class="sub-page text-center">
+
+                <h2 class="text-xl font-bold mb-6">User Profile</h2>
+
+                <div class="p-6 card-bg rounded-2xl mb-6">
+
+                    <p id="profile-name" class="font-bold text-lg">Loading...</p>
+
+                    <p id="profile-email" class="text-gray-400 text-sm"></p>
+
+                </div>
+
+                <button id="logout-btn" class="w-full p-3 bg-red-600 rounded-lg font-bold">Logout</button>
+
+            </div>
+
+        </main>
+
+    </div>
+
+
+    <script type="module">
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+
+        // Your New Config
+
+        const firebaseConfig = {
+
+          apiKey: "AIzaSyC8tkIcOIEQbg9PVoskWYYVbSkFFSrz4S4",
+
+          authDomain: "earning-app-9999.firebaseapp.com",
+
+          databaseURL: "https://earning-app-9999-default-rtdb.firebaseio.com",
+
+          projectId: "earning-app-9999",
+
+          storageBucket: "earning-app-9999.firebasestorage.app",
+
+          messagingSenderId: "100667025869",
+
+          appId: "1:100667025869:web:a8c420798df2b3fbd4bc84"
+
+        };
+
+
+        const app = initializeApp(firebaseConfig);
+
+        const auth = getAuth(app);
+
+        const db = getFirestore(app);
+
+
+        let userData = null;
+
+
+        // --- Auth Handlers ---
+
+        onAuthStateChanged(auth, async (user) => {
+
+            if (user) {
+
+                await fetchUser(user);
+
+                showPage('app-container');
+
+            } else {
+
+                showPage('auth-section');
+
+            }
+
+        });
+
+
+        async function fetchUser(user) {
+
+            const docRef = doc(db, "users", user.uid);
+
+            const snap = await getDoc(docRef);
+
+            if (snap.exists()) {
+
+                userData = snap.data();
+
+            } else {
+
+                userData = { name: "User", balance: 0, email: user.email };
+
+                await setDoc(docRef, userData);
+
+            }
+
+            updateUI();
+
+        }
+
+
+        function updateUI() {
+
+            document.getElementById('coin-balance').innerText = userData.balance;
+
+            document.getElementById('profile-name').innerText = userData.name;
+
+            document.getElementById('profile-email').innerText = userData.email;
+
+        }
+
+
+        // --- Monetag Ad Logic ---
+
+        window.claimReward = async function() {
+
+            if (!auth.currentUser) return;
+
+           
+
+            document.getElementById('loader').classList.remove('hidden');
+
+
+            // Monetag SDK Call
+
+            if (typeof show_10849213 === 'function') {
+
+                show_10849213().then(async () => {
+
+                    const userRef = doc(db, "users", auth.currentUser.uid);
+
+                    const newBalance = (userData.balance || 0) + 20;
+
+                    await updateDoc(userRef, { balance: newBalance });
+
+                    userData.balance = newBalance;
+
+                    updateUI();
+
+                    alert("Reward Claimed: 20 Coins!");
+
+                }).catch(e => alert("Ad error or closed early"))
+
+                .finally(() => document.getElementById('loader').classList.add('hidden'));
+
+            } else {
+
+                alert("Ad SDK not ready");
+
+                document.getElementById('loader').classList.add('hidden');
+
+            }
+
+        };
+
+
+        // UI Helpers
+
+        function showPage(id) {
+
+            document.querySelectorAll('.main-page').forEach(p => p.classList.remove('active'));
+
+            document.getElementById(id).classList.add('active');
+
+        }
+
+
+        window.navigateTo = (id) => {
+
+            document.querySelectorAll('.sub-page').forEach(p => p.classList.remove('active'));
+
+            document.getElementById(id).classList.add('active');
+
+        };
+
+
+        // Basic Login/Signup Events
+
+        document.getElementById('login-btn').onclick = () => {
+
+            const e = document.getElementById('login-email').value;
+
+            const p = document.getElementById('login-password').value;
+
+            signInWithEmailAndPassword(auth, e, p).catch(err => alert(err.message));
+
+        };
+
+
+        document.getElementById('signup-btn').onclick = () => {
+
+            const n = document.getElementById('signup-name').value;
+
+            const e = document.getElementById('signup-email').value;
+
+            const p = document.getElementById('signup-password').value;
+
+            createUserWithEmailAndPassword(auth, e, p).then(async (res) => {
+
+                await setDoc(doc(db, "users", res.user.uid), { name: n, balance: 0, email: e });
+
+            }).catch(err => alert(err.message));
+
+        };
+
+
+        document.getElementById('logout-btn').onclick = () => signOut(auth);
+
+        document.getElementById('show-signup').onclick = () => { document.getElementById('login-view').classList.add('hidden'); document.getElementById('signup-view').classList.remove('hidden'); };
+
+        document.getElementById('show-login').onclick = () => { document.getElementById('signup-view').classList.add('hidden'); document.getElementById('login-view').classList.remove('hidden'); };
+
+
+        lucide.createIcons();
+
+    </script>
+
+</body>
+
+</html>
